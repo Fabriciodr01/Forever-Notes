@@ -1,0 +1,6 @@
+package-as: ForeverNotes
+
+enable-nolib-creation: no
+
+ignore:
+  - .gitignore

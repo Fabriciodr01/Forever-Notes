@@ -1,0 +1,24 @@
+Forever Notes
+Copyright (c) 2026 Fabricio Dias da Rosa (GitHub: Fabriciodr01)
+
+This work is licensed under the Creative Commons Attribution-NonCommercial 4.0
+International License (CC BY-NC 4.0).
+
+You are free to:
+  - Share: copy and redistribute the material in any medium or format.
+  - Adapt: remix, transform, and build upon the material.
+
+Under the following terms:
+  - Attribution: you must give appropriate credit to the author
+    (Fabricio Dias da Rosa / Fabriciodr01), provide a link to the license, and
+    indicate if changes were made.
+  - NonCommercial: you may not use the material for commercial purposes
+    (for example, you may not sell it or put it behind a paywall).
+
+Full legal text: https://creativecommons.org/licenses/by-nc/4.0/legalcode
+Summary:         https://creativecommons.org/licenses/by-nc/4.0/
+
+Third-party libraries in the Libs/ folder (LibStub, CallbackHandler-1.0,
+LibDataBroker-1.1, LibDBIcon-1.0, HereBeDragons) are NOT covered by this license.
+They belong to their respective authors and keep their own licenses
+(see Libs/VERSIONS.txt).

@@ -1,0 +1,6 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+  <!-- Row template for the scrolling lists. Children are created in Lua on first use. -->
+  <Button name="ForeverNotesRowTemplate" virtual="true">
+    <Size x="300" y="22"/>
+  </Button>
+</Ui>

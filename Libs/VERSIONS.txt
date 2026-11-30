@@ -1,0 +1,22 @@
+Embedded libraries
+
+| Library | Version | Source | Commit / date |
+|---|---|---|---|
+| LibStub | minor 2 | github.com/WoWUIDev/Ace3 (`LibStub/`) | 0111af4, 2026-11-26 |
+| CallbackHandler-1.0 | minor 8 | github.com/WoWUIDev/Ace3 (`CallbackHandler-1.0/`) | 0111af4, 2026-11-26 |
+| LibDataBroker-1.1 | v4 | github.com/tekkub/libdatabroker-1-1 | 1a63ede, 2008 (unchanged since; still the standard) |
+| LibDBIcon-1.0 | minor 55 | github.com/kaldown/LibDBIcon-1.0 (mirror of the WowAce project) | ea33806, 2026-01-25 |
+| HereBeDragons-2.0 | minor 35 | github.com/Nevcairiel/HereBeDragons | 90a7b2d, 2026-10-02 (has WoW Forever support) |
+| HereBeDragons-Pins-2.0 | minor 17 | same | same |
+
+Notes:
+- LibDBIcon's official home is WowAce SVN, which wasn't reachable from the build machine, so a GitHub mirror
+  was used. It was scanned for anything unusual. If you want, swap in the file from the official CurseForge
+  download (same path) — nothing else needs to change.
+- HereBeDragons-Migrate.lua is intentionally not embedded (only needed for 7.x → 8.0 migrations).
+
+Licenses of the embedded libraries (they are not covered by Forever Notes' CC BY-NC license):
+- LibStub, CallbackHandler-1.0: Ace3 BSD-style license (see LibStub/LICENSE-Ace3.txt)
+- HereBeDragons-2.0 / -Pins-2.0: BSD (Nevcairiel; github.com/Nevcairiel/HereBeDragons)
+- LibDBIcon-1.0: Ace3-style BSD (Funkeh; curseforge.com/wow/addons/libdbicon-1-0)
+- LibDataBroker-1.1: see github.com/tekkub/libdatabroker-1-1

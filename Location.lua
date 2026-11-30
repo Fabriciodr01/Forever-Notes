@@ -248,6 +248,46 @@ function Location.FindZoneByName(flat, name)
   return nil
 end
 
+-- "/fnote in <zone> <text>": split the zone from the text. Accepted:
+--   "Stormwind City" upgrade alchemy   (quotes)       Stormwind City: upgrade alchemy (colon)
+--   stormwind city upgrade alchemy     (longest exact zone name at the start)
+--   stormwind upgrade alchemy          (first word starts exactly one zone's name)
+-- Returns mapID, text  or  nil, err ("usage" | "unknown" | "ambiguous"), candidates.
+function Location.ParseZoneText(flat, rest)
+  local Util = ns.Util
+  rest = Util.Trim(rest)
+  if rest == "" then return nil, "usage" end
+  local zonePart, text = rest:match('^"([^"]+)"%s*(.*)$')
+  if not zonePart then zonePart, text = rest:match("^([^:]+):%s*(.*)$") end
+  local function prefixMatches(q)
+    q = Util.Fold(Util.Trim(q))
+    local out = {}
+    for _, z in ipairs(flat) do
+      if z.folded:sub(1, #q) == q or z.folded:find(" " .. q, 1, true) then out[#out + 1] = z end
+    end
+    return out
+  end
+  if zonePart then
+    text = Util.Trim(text)
+    if text == "" then return nil, "usage" end
+    local id = Location.FindZoneByName(flat, zonePart)
+    if id then return id, text end
+    local m = prefixMatches(zonePart)
+    if #m == 1 then return m[1].mapID, text end
+    return nil, #m > 1 and "ambiguous" or "unknown", m
+  end
+  local words = {}
+  for w in rest:gmatch("%S+") do words[#words + 1] = w end
+  if #words < 2 then return nil, "usage" end
+  for k = #words - 1, 1, -1 do
+    local id = Location.FindZoneByName(flat, table.concat(words, " ", 1, k))
+    if id then return id, table.concat(words, " ", k + 1) end
+  end
+  local m = prefixMatches(words[1])
+  if #m == 1 then return m[1].mapID, table.concat(words, " ", 2) end
+  return nil, #m > 1 and "ambiguous" or "unknown", m
+end
+
 -- Is the zone position (x, y) within `yards` of a different zone? Samples 8 points around it on
 -- the continent map. Returns the neighbouring zone's mapID, or nil. Returns nil too when the
 -- map data disagrees with where we are (unreliable spot), so it never nags by mistake.

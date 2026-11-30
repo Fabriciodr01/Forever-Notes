@@ -39,7 +39,9 @@ local function build()
   local pos = ns.db.ui.toastPos
   if type(pos) == "table" and pos[1] then frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
   else frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -230, -250) end
-  frame:SetScript("OnDragStart", frame.StartMoving)
+  frame:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  -- Shift+drag moves it, so a plain click can never turn into a tiny drag.
+  frame:SetScript("OnDragStart", function(self) if IsShiftKeyDown() then self:StartMoving() end end)
   frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local p, _, rp, x, y = self:GetPoint()
@@ -81,15 +83,31 @@ local function build()
   frame.lines:SetJustifyH("LEFT")
   frame.lines:SetSpacing(2)
 
+  frame.open = CreateFrame("Button", nil, frame)
+  frame.open:SetSize(60, 18)
+  frame.open:SetPoint("BOTTOMRIGHT", -8, 6)
+  local obg = frame.open:CreateTexture(nil, "BACKGROUND")
+  obg:SetAllPoints()
+  obg:SetColorTexture(1, 0.82, 0, 0.18)
+  frame.open:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  local otext = frame.open:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  otext:SetPoint("CENTER")
+  otext:SetText(L.OPEN)
+  frame.open:SetScript("OnClick", function() frame:Click() end)
+
   local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
   close:SetSize(20, 20)
   close:SetPoint("TOPRIGHT", -2, -2)
   close:SetScript("OnClick", function() Toast.Dismiss() end)
 
-  frame:SetScript("OnClick", function()
+  frame:SetScript("OnClick", function(_, mouse)
     local t = current
     Toast.Dismiss()
-    if t and t.onOpen then t.onOpen() end
+    if mouse == "RightButton" then return end -- right-click just dismisses
+    if t and t.onOpen then
+      ns.Debug("toast clicked:", t.key)
+      t.onOpen()
+    end
   end)
   frame:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -138,7 +156,8 @@ local function showNext()
   frame.lines:SetText(current.lines and table.concat(current.lines, "\n") or "")
   local h = 18 + frame.title:GetStringHeight() + frame.body:GetStringHeight()
   if current.lines and #current.lines > 0 then h = h + 4 + frame.lines:GetStringHeight() end
-  frame:SetHeight(math.max(56, h + 10))
+  frame.open:SetShown(current.onOpen ~= nil)
+  frame:SetHeight(math.max(56, h + 10 + (current.onOpen and 18 or 0)))
   frame:Show()
   ns.Theme.AppearAnim(frame, { slideX = 40, duration = 0.3 })
   phase, elapsed, lastShown = "in", 0, GetTime()

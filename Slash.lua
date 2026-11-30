@@ -61,7 +61,8 @@ Slash.Register("", function() ns.List.Toggle() end)
 
 local HELP = {
   { "", L.HELP_TOGGLE }, { "panel", L.HELP_PANEL }, { "add <text>", L.HELP_ADD },
-  { "zone <text>", L.HELP_ZONE }, { "here <text>", L.HELP_HERE }, { "at <x> <y> <text>", L.HELP_AT }, { "debug", L.HELP_DEBUG }, { "debug save", L.HELP_SAVETEST },
+  { "zone <text>", L.HELP_ZONE }, { "in <zone> <text>", L.HELP_IN }, { "here <text>", L.HELP_HERE },
+  { "at <x> <y> <text>", L.HELP_AT }, { "button", L.HELP_BUTTON }, { "config", L.HELP_CONFIG }, { "debug", L.HELP_DEBUG }, { "debug save", L.HELP_SAVETEST },
   { "version", L.HELP_VERSION }, { "help", L.HELP_HELP },
 }
 Slash.Register("help", function()
@@ -111,6 +112,34 @@ Slash.Register("zone", function(rest)
   local note = Notes.Create({ text = text, mapID = zone })
   if note then added(note) end
 end)
+
+Slash.Register("in", function(rest)
+  local mapID, text, cands = Location.ParseZoneText(Location.GetZoneListFlat(), rest)
+  if not mapID then
+    if text == "ambiguous" then
+      local names = {}
+      for i = 1, math.min(5, #cands) do names[i] = Util.EscapeText(cands[i].label) end
+      ns.Print(L.IN_AMBIGUOUS:format(table.concat(names, ", ")))
+    elseif text == "unknown" then
+      ns.Print(L.IN_UNKNOWN)
+    else
+      ns.Print(L.IN_USAGE:format(Slash.primary))
+    end
+    return
+  end
+  local note = Notes.Create({ text = text, mapID = mapID })
+  if note then added(note) end
+end)
+
+Slash.Register("button", function()
+  local s = ns.db.settings
+  s.minimapButton = not s.minimapButton
+  ns.Fire("SETTING_CHANGED", "minimapButton", s.minimapButton)
+  ns.Print(s.minimapButton and L.BUTTON_SHOWN or L.BUTTON_HIDDEN:format(Slash.primary))
+end)
+
+Slash.Register("config", function() if ns.Options then ns.Options.Open() end end)
+Slash.Register("options", function() if ns.Options then ns.Options.Open() end end)
 
 Slash.Register("here", function(rest)
   local text = Util.Trim(rest)

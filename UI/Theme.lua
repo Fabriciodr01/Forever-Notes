@@ -78,6 +78,15 @@ function Theme.Gradient(tex, left, right)
   end
 end
 
+-- Set an icon spec ({ atlas, file } or a plain path) on a texture: atlas when available.
+function Theme.SetIcon(tex, spec)
+  if type(spec) == "table" then
+    if spec.atlas and Theme.HasAtlas(spec.atlas) then tex:SetAtlas(spec.atlas) else tex:SetTexture(spec.file) end
+  else
+    tex:SetTexture(spec)
+  end
+end
+
 -- A round icon (masked to a circle).
 function Theme.RoundIcon(frame, size, layer)
   local icon = frame:CreateTexture(nil, layer or "ARTWORK")

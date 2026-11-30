@@ -3,7 +3,7 @@
 ## Notes: Notes & to-dos linked to map locations and NPCs
 ## Author: Fabricio Dias da Rosa (Fabriciodr01)
 ## X-License: CC BY-NC 4.0
-## Version: 0.4.0
+## Version: 0.9.2-beta
 ## SavedVariablesPerCharacter: ForeverNotesDB
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## Category: Map
@@ -35,4 +35,11 @@ UI\Editor.lua
 UI\Toast.lua
 UI\ZonePanel.lua
 ZoneWatch.lua
+Map\Pins.lua
+Map\WorldMap.lua
+Map\Minimap.lua
+Integrations\Npc.lua
+Integrations\Merchant.lua
+Integrations\MinimapButton.lua
+Options.lua
 Slash.lua

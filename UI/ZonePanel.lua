@@ -72,7 +72,8 @@ end
 local function build()
   panel = CreateFrame("Frame", "ForeverNotesZonePanel", UIParent)
   panel:SetWidth(WIDTH)
-  panel:SetFrameStrata("MEDIUM")
+  panel:SetFrameStrata("HIGH") -- above the quest tracker, which sits in the same screen area
+  panel:SetToplevel(true)
   panel:EnableMouse(true)
   makeDraggable(panel, "panelPos")
   placeAt(panel, "panelPos", function(f) f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -90, -310) end)
@@ -83,6 +84,10 @@ local function build()
   local head = panel:CreateTexture(nil, "BORDER")
   head:SetPoint("TOPLEFT"); head:SetPoint("TOPRIGHT"); head:SetHeight(40)
   Theme.Gradient(head, { 1, 0.82, 0, 0.16 }, { 1, 0.82, 0, 0 })
+  panel.flash = panel:CreateTexture(nil, "OVERLAY")
+  panel.flash:SetAllPoints()
+  panel.flash:SetColorTexture(1, 0.82, 0, 1)
+  panel.flash:SetAlpha(0)
   local bar = panel:CreateTexture(nil, "ARTWORK")
   bar:SetPoint("TOPLEFT"); bar:SetPoint("TOPRIGHT"); bar:SetHeight(2)
   Theme.Gradient(bar, { 1, 0.82, 0, 0.95 }, { 1, 0.82, 0, 0.1 })
@@ -183,7 +188,17 @@ function ZonePanel.Toggle()
     ZonePanel.SetOpen(true)
   end
 end
-function ZonePanel.Show() ZonePanel.SetOpen(true) end
+-- From a toast or the menu: open the zone panel and make it noticeable. If this zone has
+-- nothing to show, open the full notes list instead, so a click always opens something.
+function ZonePanel.Show()
+  ZonePanel.SetOpen(true)
+  if panel and panel:IsShown() then
+    panel:Raise()
+    Theme.Flash(panel.flash, 0.25, 0.8)
+  else
+    ns.List.Show()
+  end
+end
 function ZonePanel.IsShown() return panel ~= nil and panel:IsShown() end
 
 -- Zone button ------------------------------------------------------------------------------

@@ -12,13 +12,14 @@ ns.ZoneWatch = ZoneWatch
 
 ZoneWatch.EDGE_YARDS = 50     -- how close to another zone counts as "near the edge"
 ZoneWatch.EDGE_REARM = 10     -- seconds away from any edge before the edge warning can fire again
+ZoneWatch.EDGE_GRACE = 20     -- no edge warning for this long after arriving in a zone
 ZoneWatch.COOLDOWN = { taxi = 20, teleport = 10, edge = 120 } -- seconds between warnings per trigger
 
 local current          -- current zone mapID (nil in instances / unknown)
 local lastAnnounced    -- zone we last announced (kept through instances, so a dungeon run
                        -- doesn't re-announce the zone you were already told about)
 local lastWarn = {}    -- trigger -> GetTime()
-local edge = { armed = true, clearFor = 0, ticker = nil, last = nil }
+local edge = { armed = false, clearFor = 0, ticker = nil, last = nil, graceUntil = 0 }
 
 function ZoneWatch.CurrentZone() return current end
 
@@ -75,7 +76,7 @@ local function edgeTick()
   edge.last = other
   if other then
     edge.clearFor = 0
-    if edge.armed then
+    if edge.armed and GetTime() >= edge.graceUntil then
       edge.armed = false
       ZoneWatch.WarnLeaving("edge")
     end
@@ -96,6 +97,7 @@ local function updateEdgeTicker()
 end
 
 function ZoneWatch.EdgeState() return edge.ticker ~= nil, edge.armed, edge.last end
+ZoneWatch.EdgeTick = edgeTick -- for tests / dev tools
 
 -- Zone changes -----------------------------------------------------------------------------
 -- announce: false = update silently (e.g. after /reload)
@@ -104,7 +106,9 @@ function ZoneWatch.Update(announce)
   if not Location.IsInInstance() then zone = ns.List.CurrentZone() end
   if zone ~= current then
     current = zone
-    edge.armed, edge.clearFor = true, 0
+    -- You arrive standing on the border you just crossed: the edge warning only arms once
+    -- you've been away from every border for a while (and never in the first seconds).
+    edge.armed, edge.clearFor, edge.graceUntil = false, 0, GetTime() + ZoneWatch.EDGE_GRACE
     ns.Fire("CURRENT_ZONE_CHANGED", zone)
     if zone and announce ~= false and zone ~= lastAnnounced then ZoneWatch.Announce(zone) end
     if zone and announce == false then lastAnnounced = zone end

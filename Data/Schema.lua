@@ -7,7 +7,7 @@ local Util = ns.Util
 local Schema = {}
 ns.Schema = Schema
 
-Schema.VERSION = 2
+Schema.VERSION = 3
 -- Completed notes stay in history until the user clears them; this cap only guards against
 -- runaway growth.
 Schema.HISTORY_MAX = 1000
@@ -19,15 +19,16 @@ Schema.DEFAULTS = {
   notes = {},
   history = {},
   settings = {
-    toast = true, sound = true, chat = false, -- soundKit: nil = default choice
+    toast = true, sound = true, chat = false, soundKit = "IG_QUEST_LIST_OPEN",
     zoneAnnounce = true,                      -- toast + button when entering a zone with notes
     leaveTaxi = true, leaveTeleport = true, leaveEdge = true, -- "you still have things to do" warnings
     npcAlerts = true, quietInCombat = true,
     worldPins = true, minimapPins = true, edgePins = true, pinSize = 1.0,
     animations = true,                        -- window/row/toast motion
+    minimapButton = true, merchantMatch = true,
     debug = false,
   },
-  ui = { collapsed = {}, showHistory = false }, -- window positions stay nil until moved
+  ui = { collapsed = {}, showHistory = false, typeFilter = false }, -- window positions stay nil until moved
   minimap = { hide = false }, -- LibDBIcon storage
   -- Bookkeeping, used to verify that saved data really survives restarts (plan §5).
   meta = { sessions = 0 },
@@ -47,6 +48,15 @@ Schema.MIGRATIONS = {
         local h = db.history[i]
         if type(h) == "table" and h.reason == "deleted" then table.remove(db.history, i) end
       end
+    end
+  end,
+  -- v2 -> v3: tags removed (the note type is enough for filtering).
+  [2] = function(db)
+    for _, n in pairs(type(db.notes) == "table" and db.notes or {}) do
+      if type(n) == "table" then n.tags = nil end
+    end
+    for _, h in ipairs(type(db.history) == "table" and db.history or {}) do
+      if type(h) == "table" then h.tags = nil end
     end
   end,
 }
@@ -82,15 +92,7 @@ function Schema.RepairNote(note, key, ctx, report)
     note.type = "general"
   end
 
-  -- tags: list of trimmed, lower-cased, unique strings
-  local tags, seen = {}, {}
-  if type(note.tags) == "table" then
-    for _, t in ipairs(note.tags) do
-      t = Util.Trim(t):lower()
-      if t ~= "" and not seen[t] then seen[t] = true; tags[#tags + 1] = t end
-    end
-  end
-  note.tags = tags
+  note.tags = nil -- tags were removed in v3 (the note type is the filter)
 
   if note.icon ~= nil and type(note.icon) ~= "string" and type(note.icon) ~= "number" then note.icon = nil end
   if note.npc ~= nil then
@@ -155,6 +157,7 @@ function Schema.Validate(db, ctx, report)
         h.reason = "done"
         if not isNum(h.at) then h.at = ctx.now end
         if h.mapID ~= nil and not isNum(h.mapID) then h.mapID = nil end
+        h.tags = nil
         if not (h.mapID and inUnit(h.x) and inUnit(h.y)) then h.x, h.y = nil, nil end
         history[#history + 1] = h
       end

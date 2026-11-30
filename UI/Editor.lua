@@ -1,10 +1,9 @@
--- Forever Notes - the note editor (one dialog used everywhere): text, type, pin icon, tags, NPC,
+-- Forever Notes - the note editor (one dialog used everywhere): text, type, pin icon, NPC,
 -- zone (optional: type it or pick it) and an optional exact spot (X/Y in 0-100).
 local _, ns = ...
 
 local L, Util, Types, W, Theme = ns.L, ns.Util, ns.Types, ns.Widgets, ns.Theme
 local Notes, Location = ns.Notes, ns.Location
-local UI_ICONS = Types.UI_ICONS
 
 local Editor = {}
 ns.Editor = Editor
@@ -54,6 +53,28 @@ function Editor.UseMyPosition()
   markDirty()
 end
 
+-- Hide the editor, let the user click the world map, then come back with zone + spot filled.
+function Editor.PickOnMap()
+  if not ns.WorldMap then return end
+  local mapID = f.zone.mapID or ns.List.CurrentZone()
+  state.picking = true
+  f:Hide()
+  local ok = ns.WorldMap.Pick(mapID, function(zone, x, y)
+    state.picking = false
+    f:Show()
+    if zone then
+      f.zone:SetMapID(zone)
+      updating = true
+      f.x:SetText(fmtCoord(x * 100))
+      f.y:SetText(fmtCoord(y * 100))
+      updating = false
+      checkSpot()
+      markDirty()
+    end
+  end)
+  if not ok then state.picking = false; f:Show() end
+end
+
 function Editor.UseCurrentZone()
   local zone = ns.List.CurrentZone()
   if not zone then setHint(L.NO_POSITION); return end
@@ -80,7 +101,7 @@ end
 
 function Editor.Save()
   local fields = {
-    text = f.text:GetText(), type = state.type, tags = f.tags:GetText(), icon = state.icon,
+    text = f.text:GetText(), type = state.type, icon = state.icon,
     npc = f.npc:GetText(),
   }
   -- keep the NPC id only while the name is unchanged (a renamed link no longer matches the id)
@@ -107,19 +128,6 @@ local function typeMenu(root)
       function(key) return state.type == key end,
       function(key) state.type = key; f.type.Refresh(); refreshIcon(); markDirty() end,
       t.key)
-  end
-end
-
-local function tagsMenu(root)
-  local tags = Notes.AllTags()
-  if #tags == 0 then root:CreateTitle(L.NO_TAGS_YET); return end
-  for _, t in ipairs(tags) do
-    root:CreateButton(t, function()
-      local cur = Util.NormalizeTags(f.tags:GetText())
-      cur[#cur + 1] = t
-      f.tags:SetText(table.concat(Util.NormalizeTags(cur), ", "))
-      markDirty()
-    end)
   end
 end
 
@@ -159,8 +167,8 @@ end
 local function changed(_, userInput) if userInput then markDirty() end end
 
 local function build()
-  f = W.Window("ForeverNotesEditorFrame", L.NEW_NOTE, 440, 470, { strata = "DIALOG", posKey = "editorPos" })
-  if f.chrome == "blizzard" then f:SetHeight(500) end
+  f = W.Window("ForeverNotesEditorFrame", L.NEW_NOTE, 440, 420, { strata = "DIALOG", posKey = "editorPos" })
+  if f.chrome == "blizzard" then f:SetHeight(450) end
   if f.Inset then f.Inset:SetPoint("BOTTOMRIGHT", -6, 42) end
 
   -- Text (multi-line, max 500 letters) with a live counter
@@ -227,19 +235,13 @@ local function build()
   f.y = W.EditBox(f, 50, Editor.Save)
   f.y:SetPoint("LEFT", yl, "RIGHT", 8, 0)
   f.y:SetScript("OnTextChanged", function(_, userInput) if userInput and not updating then markDirty(); checkSpot() end end)
-  local useMine = W.Button(f, L.USE_MY_POSITION, 130, Editor.UseMyPosition)
-  useMine:SetPoint("LEFT", f.y, "RIGHT", 14, 0)
+  local useMine = W.Button(f, L.USE_MY_POSITION, 124, Editor.UseMyPosition)
+  useMine:SetPoint("LEFT", f.y, "RIGHT", 12, 0)
+  local pick = W.Button(f, L.PICK_ON_MAP, 104, Editor.PickOnMap)
+  pick:SetPoint("LEFT", useMine, "RIGHT", 6, 0)
 
-  -- Tags (+ suggestions) and NPC
-  local tagsLabel = label(L.FIELD_TAGS, xl, 0, -16)
-  f.tags = W.EditBox(f, 360, Editor.Save)
-  f.tags:SetPoint("TOPLEFT", tagsLabel, "BOTTOMLEFT", 0, -4)
-  f.tags:SetScript("OnTextChanged", changed)
-  local sugg = W.IconButton(f, UI_ICONS.tags, 18, L.TT_TAG_SUGGESTIONS, function(self)
-    MenuUtil.CreateContextMenu(self, function(_, root) tagsMenu(root) end)
-  end)
-  sugg:SetPoint("LEFT", f.tags, "RIGHT", 6, 0)
-  local npcLabel = label(L.FIELD_NPC, f.tags, 0, -10)
+  -- NPC
+  local npcLabel = label(L.FIELD_NPC, xl, 0, -16)
   f.npc = W.EditBox(f, 360, Editor.Save)
   f.npc:SetPoint("TOPLEFT", npcLabel, "BOTTOMLEFT", 0, -4)
   f.npc:SetScript("OnTextChanged", changed)
@@ -259,7 +261,11 @@ local function build()
   f.delete:SetPoint("BOTTOMLEFT", 14, 12)
 
   f.grid = buildIconGrid()
-  f:SetScript("OnHide", function() state.dirty = false; f.grid:Hide() end)
+  f:SetScript("OnHide", function()
+    if state.picking then return end -- only stepping aside for "Pick on map"
+    state.dirty = false
+    f.grid:Hide()
+  end)
 end
 
 -- Open ---------------------------------------------------------------------------------------
@@ -275,7 +281,6 @@ local function load(id, prefill)
   updating = true
   f.SetWindowTitle(state.id and L.EDIT_NOTE or L.NEW_NOTE)
   f.text:SetText(n.text or "")
-  f.tags:SetText(table.concat(Util.NormalizeTags(n.tags), ", "))
   f.npc:SetText(n.npc or "")
   f.x:SetText(n.x and fmtCoord(n.x * 100) or "")
   f.y:SetText(n.y and fmtCoord(n.y * 100) or "")

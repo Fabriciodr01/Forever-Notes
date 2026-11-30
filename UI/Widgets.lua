@@ -137,6 +137,30 @@ function W.IconButton(parent, texture, size, tooltip, onClick)
   return b
 end
 
+-- Small action icon (edit, delete, up/down): dim until hovered, then bright (or tinted).
+-- spec: icon spec for Theme.SetIcon; opts: { hover = {r,g,b}, rotation = radians }.
+function W.ActionIcon(parent, spec, size, tooltip, onClick, opts)
+  opts = opts or {}
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(size, size)
+  local t = b:CreateTexture(nil, "ARTWORK")
+  t:SetAllPoints()
+  Theme.SetIcon(t, spec)
+  if opts.rotation then t:SetRotation(opts.rotation) end
+  local function dim() t:SetVertexColor(0.72, 0.72, 0.72); t:SetAlpha(0.85) end
+  dim()
+  b:SetScript("OnEnter", function()
+    local c = opts.hover or { 1, 1, 1 }
+    t:SetVertexColor(c[1], c[2], c[3]); t:SetAlpha(1)
+  end)
+  b:SetScript("OnLeave", dim)
+  b:SetScript("OnMouseDown", function() t:SetPoint("TOPLEFT", 1, -1); t:SetPoint("BOTTOMRIGHT", 1, -1) end)
+  b:SetScript("OnMouseUp", function() t:ClearAllPoints(); t:SetAllPoints() end)
+  if onClick then b:SetScript("OnClick", onClick) end
+  if tooltip then W.Tooltip(b, function(tt) tt:AddLine(tooltip, 1, 1, 1) end) end
+  return b
+end
+
 -- Small square button in the input style (e.g. the ▾ next to the zone box).
 function W.SquareButton(parent, texture, size, tooltip, onClick)
   local b = CreateFrame("Button", nil, parent)
@@ -224,7 +248,7 @@ function W.Label(parent, text, font)
   return s
 end
 
--- Small dim caption above a field ("ZONE", "TAGS", ...).
+-- Small dim caption above a field ("ZONE", "NPC", ...).
 function W.Caption(parent, text)
   local s = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   s:SetText(text or "")

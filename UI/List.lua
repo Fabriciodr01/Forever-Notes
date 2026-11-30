@@ -13,7 +13,7 @@ ns.List = List
 
 local ROW_H = 26
 local COMPLETE_DELAY = 0.9 -- seconds between checking a note and it moving to history
-local frame, list, emptyText, footer, histButton, clearButton
+local frame, list, emptyText, footer, histButton, clearButton, typeFilter
 local pending = {}   -- note id -> timer (completion in progress)
 local flashId        -- id of a just-added note (flashes once)
 
@@ -70,7 +70,7 @@ function List.IsCompleting(id) return pending[id] ~= nil end
 
 function List.BuildItems()
   local items, ui = {}, ns.db.ui
-  for _, g in ipairs(Notes.Groups(List.CurrentZone(), ui.showHistory)) do
+  for _, g in ipairs(Notes.Groups(List.CurrentZone(), ui.showHistory, ui.typeFilter or nil)) do
     local key = tostring(g.key)
     local isCollapsed = ui.collapsed[key] == true
     items[#items + 1] = { kind = "header", group = g, key = key, collapsed = isCollapsed }
@@ -88,7 +88,6 @@ function List.FillNoteTooltip(tt, n)
   tt:AddLine(E(n.text), 1, 1, 1, true)
   local t = Types.Get(n.type)
   tt:AddDoubleLine(L.TT_TYPE, ("|T%s:14|t %s"):format(t.icon, t.label), 0.7, 0.7, 0.7, 1, 1, 1)
-  if n.tags and #n.tags > 0 then tt:AddDoubleLine(L.TT_TAGS, E(table.concat(n.tags, ", ")), 0.7, 0.7, 0.7, 1, 1, 1) end
   if n.npc then tt:AddDoubleLine(L.TT_NPC, E(n.npc), 0.7, 0.7, 0.7, 1, 1, 1) end
   if n.mapID then
     tt:AddDoubleLine(L.TT_ZONE, E(Location.GetMapName(n.mapID) or ("Map " .. n.mapID)), 0.7, 0.7, 0.7, 1, 1, 1)
@@ -112,7 +111,7 @@ local function setHoverParts(row, shown)
   local from = row.edit:GetAlpha()
   row.hoverTween = Theme.Tween(0.12, function(p)
     local a = from + (target - from) * p
-    row.edit:SetAlpha(a); row.del:SetAlpha(a); row.accent:SetAlpha(a)
+    for _, part in ipairs(row.hoverParts) do part:SetAlpha(a) end
   end)
 end
 
@@ -180,15 +179,23 @@ local function buildRow(row)
     end
   end)
   row.check:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
-  row.del = W.IconButton(row, UI_ICONS.delete, 14, L.TT_DELETE, function()
+  row.del = W.ActionIcon(row, UI_ICONS.delete, 14, L.TT_DELETE, function()
     local d = row.data
     if d.kind == "history" then Notes.DeleteHistory(d.index) else List.ConfirmDelete(d.note.id) end
-  end)
+  end, { hover = { 1, 0.35, 0.3 } })
   row.del:SetPoint("RIGHT", -8, 0)
-  row.edit = W.IconButton(row, UI_ICONS.edit, 16, L.TT_EDIT, function() ns.Editor.Open(row.data.note.id) end)
+  row.edit = W.ActionIcon(row, UI_ICONS.edit, 16, L.TT_EDIT, function() ns.Editor.Open(row.data.note.id) end,
+    { hover = { 1, 0.82, 0 } })
   row.edit:SetPoint("RIGHT", row.del, "LEFT", -6, 0)
+  row.down = W.ActionIcon(row, UI_ICONS.arrow, 12, L.TT_MOVE_DOWN, function() Notes.Move(row.data.note.id, 1) end,
+    { rotation = -math.pi / 2 })
+  row.down:SetPoint("RIGHT", row.edit, "LEFT", -6, 0)
+  row.up = W.ActionIcon(row, UI_ICONS.arrow, 12, L.TT_MOVE_UP, function() Notes.Move(row.data.note.id, -1) end,
+    { rotation = math.pi / 2 })
+  row.up:SetPoint("RIGHT", row.down, "LEFT", -2, 0)
+  row.hoverParts = { row.edit, row.del, row.up, row.down, row.accent }
   row.coords = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  row.coords:SetPoint("RIGHT", row.edit, "LEFT", -8, 0)
+  row.coords:SetPoint("RIGHT", row.up, "LEFT", -8, 0)
   row.npc = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   row.npc:SetPoint("RIGHT", row.coords, "LEFT", -8, 0)
   row.npc:SetWordWrap(false)
@@ -212,12 +219,19 @@ local function buildRow(row)
       List.Refresh()
     end)
   end)
+  row:SetScript("OnDoubleClick", function(self)
+    local d = self.data
+    if d.kind == "header" or not ns.WorldMap then return end
+    ns.WorldMap.ShowNote(d.note or d.entry, true)
+  end)
   row:SetScript("OnEnter", function(self)
     local d = self.data
     if d.kind == "header" then return end
     setHoverParts(self, true)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     List.FillNoteTooltip(GameTooltip, d.note or d.entry)
+    local n = d.note or d.entry
+    if n.mapID then GameTooltip:AddLine(n.x and L.TT_DOUBLE_CLICK_PIN or L.TT_DOUBLE_CLICK_ZONE, 0.6, 0.6, 0.6) end
     GameTooltip:Show()
   end)
   row:SetScript("OnLeave", function(self)
@@ -225,14 +239,14 @@ local function buildRow(row)
     GameTooltip:Hide()
   end)
   -- keep edit/delete visible while hovering them too
-  for _, b in ipairs({ row.edit, row.del }) do
+  for _, b in ipairs({ row.edit, row.del, row.up, row.down }) do
     b:HookScript("OnEnter", function() setHoverParts(row, true) end)
     b:HookScript("OnLeave", function() if not row:IsMouseOver() then setHoverParts(row, false) end end)
   end
   row.built = true
 end
 
-local NOTE_PARTS = { "bg", "icon", "check", "del", "edit", "coords", "npc", "text", "strike", "accent" }
+local NOTE_PARTS = { "bg", "icon", "check", "del", "edit", "up", "down", "coords", "npc", "text", "strike", "accent" }
 local HEADER_PARTS = { "hbg", "chevron", "title", "pill", "count" }
 
 local function initRow(row, item)
@@ -266,7 +280,8 @@ local function initRow(row, item)
   local n = history and item.entry or item.note
   local completing = not history and pending[n.id] ~= nil
   row.edit:SetShown(not history)
-  row.edit:SetAlpha(0); row.del:SetAlpha(0); row.accent:SetAlpha(0)
+  row.up:SetShown(not history); row.down:SetShown(not history)
+  for _, part in ipairs(row.hoverParts) do part:SetAlpha(0) end
   if history then Theme.Color(row.bg, { 0, 0, 0, 0.25 })
   elseif item.stripe then Theme.Color(row.bg, C.stripe)
   else Theme.Color(row.bg, { 0, 0, 0, 0 }) end
@@ -300,13 +315,25 @@ end
 
 -- Window -----------------------------------------------------------------------------------
 local function build()
-  frame = W.Window("ForeverNotesListFrame", L.ADDON_TITLE, 500, 440,
-    { posKey = "listPos", sizeKey = "listSize", resizable = true, minW = 400, minH = 260 })
+  frame = W.Window("ForeverNotesListFrame", L.ADDON_TITLE, 560, 460,
+    { posKey = "listPos", sizeKey = "listSize", resizable = true, minW = 520, minH = 260 })
   local top = frame.chrome == "blizzard" and -30 or -32
   local left = frame.chrome == "blizzard" and 62 or 12
 
   local new = W.Button(frame, L.NEW_NOTE, 110, function() ns.Editor.Open(nil) end)
   new:SetPoint("TOPLEFT", left, top)
+  typeFilter = W.Dropdown(frame, 150, function(root)
+    local function isSel(key) return (ns.db.ui.typeFilter or false) == key end
+    local function set(key) ns.db.ui.typeFilter = key; typeFilter.Refresh(); List.Refresh() end
+    root:CreateRadio(L.ALL_TYPES, isSel, set, false)
+    for _, t in ipairs(Types.LIST) do root:CreateRadio(("|T%s:16|t %s"):format(t.icon, t.label), isSel, set, t.key) end
+  end, function()
+    local key = ns.db.ui.typeFilter
+    if not key then return L.ALL_TYPES end
+    local t = Types.Get(key)
+    return ("|T%s:16|t %s"):format(t.icon, t.label)
+  end)
+  typeFilter:SetPoint("LEFT", new, "RIGHT", 8, 0)
   histButton = W.Button(frame, L.HISTORY, 100, function()
     ns.db.ui.showHistory = not ns.db.ui.showHistory
     List.Refresh()
@@ -348,7 +375,9 @@ function List.Refresh()
   local items = List.BuildItems()
   list.SetItems(items)
   emptyText:SetShown(#items == 0)
-  if #items == 0 then emptyText:SetText(L.EMPTY_HINT:format(ns.Slash.primary)) end
+  if #items == 0 then
+    emptyText:SetText(ns.db.ui.typeFilter and L.EMPTY_FILTERED or L.EMPTY_HINT:format(ns.Slash.primary))
+  end
   local showing = ns.db.ui.showHistory
   histButton:SetText(showing and L.HISTORY_ON or L.HISTORY)
   if showing then histButton:LockHighlight() else histButton:UnlockHighlight() end
@@ -357,6 +386,7 @@ function List.Refresh()
   local open = Notes.Count()
   local text = L.FOOTER:format(open)
   if showing then text = text .. " · " .. L.FOOTER_HISTORY:format(#ns.db.history) end
+  if ns.db.ui.typeFilter then text = text .. " · " .. L.FOOTER_FILTER:format(Types.Get(ns.db.ui.typeFilter).label) end
   footer:SetText(text)
 end
 
@@ -379,6 +409,7 @@ function List.Show()
 end
 
 function List.IsShown() return frame ~= nil and frame:IsShown() end
+function List.Hide() if frame and frame:IsShown() then W.Close(frame) end end
 
 ns.On("NOTE_ADDED", function(note) flashId = note.id; List.RequestRefresh() end)
 for _, cb in ipairs({ "NOTE_CHANGED", "NOTE_REMOVED", "NOTES_RESET", "HISTORY_CHANGED" }) do

@@ -46,12 +46,12 @@ for _, path in ipairs({
   "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8", -- skull
 }) do Types.PIN_ICONS[#Types.PIN_ICONS + 1] = path end
 
--- Small UI textures the windows use (also checked by /fndev icons).
+-- Small UI icons. { atlas = modern Blizzard atlas (used when the client has it), file = fallback }.
+-- All are checked in game by /fndev icons.
 Types.UI_ICONS = {
-  edit = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",
-  delete = "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
-  expand = "Interface\\Buttons\\UI-PlusButton-Up",
-  collapse = "Interface\\Buttons\\UI-MinusButton-Up",
-  resize = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up",
-  tags = "Interface\\Buttons\\Arrow-Down-Up",
+  edit   = { file = "Interface\\FriendsFrame\\UI-FriendsFrame-Note" },
+  delete = { atlas = "common-icon-redx", file = "Interface\\RaidFrame\\ReadyCheck-NotReady" },
+  arrow  = { file = "Interface\\ChatFrame\\ChatFrameExpandArrow" }, -- points right; rotated for up/down
+  plus   = { file = "Interface\\PaperDollInfoFrame\\Character-Plus" },
+  map    = { file = "Interface\\Icons\\INV_Misc_Map_01" },
 }

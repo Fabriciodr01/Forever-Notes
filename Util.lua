@@ -60,22 +60,6 @@ end
 local clock = time or (os and os.time)
 function Util.Now() return clock() end
 
--- Tags from "a, B ,a" or { "a", "B" } -> { "a", "b" }: trimmed, lower-cased, no duplicates, no empties.
-function Util.NormalizeTags(input)
-  local list = {}
-  if type(input) == "string" then
-    for part in input:gmatch("[^,]+") do list[#list + 1] = part end
-  elseif type(input) == "table" then
-    list = input
-  end
-  local out, seen = {}, {}
-  for _, t in ipairs(list) do
-    t = Util.Trim(t):lower()
-    if t ~= "" and not seen[t] then seen[t] = true; out[#out + 1] = t end
-  end
-  return out
-end
-
 -- NPC id from a GUID like "Creature-0-1234-0-12-299-0000ABCDEF" -> 299. Players/items -> nil.
 function Util.NpcIDFromGUID(guid)
   if type(guid) ~= "string" then return nil end
